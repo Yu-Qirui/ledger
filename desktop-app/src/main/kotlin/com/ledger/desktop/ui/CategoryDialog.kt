@@ -3,6 +3,7 @@ package com.ledger.desktop.ui
 import com.ledger.core.model.Category
 import com.ledger.core.model.CategoryType
 import com.ledger.desktop.data.JdbcLedgerRepository
+import com.ledger.desktop.i18n.Str
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
@@ -24,7 +25,7 @@ class CategoryDialog(
     owner: Frame,
     private val repo: JdbcLedgerRepository,
     private val onChanged: () -> Unit,
-) : JDialog(owner, "分类管理", true) {
+) : JDialog(owner, Str.t("category_manage"), true) {
 
     private val listModel = DefaultListModel<String>()
     private val list = JList(listModel)
@@ -38,10 +39,10 @@ class CategoryDialog(
 
         val buttons = JPanel(FlowLayout(FlowLayout.RIGHT)).apply {
             border = BorderFactory.createEmptyBorder(0, 12, 12, 12)
-            add(JButton("新增").apply { addActionListener { addCategory() } })
-            add(JButton("改名").apply { addActionListener { renameCategory() } })
-            add(JButton("删除").apply { addActionListener { deleteCategory() } })
-            add(JButton("关闭").apply { addActionListener { dispose() } })
+            add(JButton(Str.t("add_category")).apply { addActionListener { addCategory() } })
+            add(JButton(Str.t("rename_category")).apply { addActionListener { renameCategory() } })
+            add(JButton(Str.t("delete")).apply { addActionListener { deleteCategory() } })
+            add(JButton(Str.t("close")).apply { addActionListener { dispose() } })
         }
 
         contentPane.add(center, BorderLayout.CENTER)
@@ -71,16 +72,16 @@ class CategoryDialog(
         val typeBox = JComboBox(arrayOf(CategoryType.EXPENSE, CategoryType.INCOME))
         val panel = JPanel().apply {
             layout = javax.swing.BoxLayout(this, javax.swing.BoxLayout.Y_AXIS)
-            add(JLabel("名称"))
+            add(JLabel(Str.t("category_name")))
             add(nameField)
-            add(JLabel("类型"))
+            add(JLabel(Str.t("type")))
             add(typeBox)
         }
-        if (JOptionPane.showConfirmDialog(this, panel, "新增分类", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
+        if (JOptionPane.showConfirmDialog(this, panel, Str.t("add_category"), JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
         runCatching {
             repo.addCategory(nameField.text, typeBox.selectedItem as CategoryType)
         }.onFailure {
-            JOptionPane.showMessageDialog(this, it.message ?: "新增失败", "错误", JOptionPane.ERROR_MESSAGE)
+            JOptionPane.showMessageDialog(this, it.message ?: Str.t("add_failed"), Str.t("error"), JOptionPane.ERROR_MESSAGE)
             return
         }
         refresh(); onChanged()
@@ -88,9 +89,9 @@ class CategoryDialog(
 
     private fun renameCategory() {
         val item = selected() ?: return
-        val name = JOptionPane.showInputDialog(this, "新的名称", item.name) ?: return
+        val name = JOptionPane.showInputDialog(this, Str.t("category_name"), item.name) ?: return
         runCatching { repo.updateCategory(item.copy(name = name)) }.onFailure {
-            JOptionPane.showMessageDialog(this, it.message ?: "改名失败", "错误", JOptionPane.ERROR_MESSAGE)
+            JOptionPane.showMessageDialog(this, it.message ?: Str.t("rename_failed"), Str.t("error"), JOptionPane.ERROR_MESSAGE)
             return
         }
         refresh(); onChanged()
@@ -98,15 +99,15 @@ class CategoryDialog(
 
     private fun deleteCategory() {
         val item = selected() ?: return
-        if (JOptionPane.showConfirmDialog(this, "删除分类「${item.name}」？", "确认",
+        if (JOptionPane.showConfirmDialog(this, Str.f("delete_category_confirm", item.name), Str.t("confirm"),
                 JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) return
         val deleted = repo.deleteCategory(item.id)
         if (!deleted) {
             val reason = when {
-                item.builtin -> "内置分类不能删除"
-                else -> "该分类下还有记录，不能删除"
+                item.builtin -> Str.t("builtin_tip")
+                else -> Str.t("category_in_use")
             }
-            JOptionPane.showMessageDialog(this, reason, "提示", JOptionPane.WARNING_MESSAGE)
+            JOptionPane.showMessageDialog(this, reason, Str.t("tip"), JOptionPane.WARNING_MESSAGE)
         }
         refresh(); onChanged()
     }

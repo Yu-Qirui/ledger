@@ -43,7 +43,7 @@ class TransactionAdapter(
 
         fun bind(item: Transaction) {
             tvCategory.text = item.categoryName
-            tvNote.text = item.note.ifBlank { "无备注" }
+            tvNote.text = item.note.ifBlank { itemView.context.getString(R.string.no_note) }
             tvAmount.text = item.displayAmount
             tvAmount.setTextColor(
                 itemView.context.getColor(

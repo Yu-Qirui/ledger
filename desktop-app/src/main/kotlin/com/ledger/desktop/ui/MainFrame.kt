@@ -2,8 +2,12 @@ package com.ledger.desktop.ui
 
 import com.ledger.core.model.Money
 import com.ledger.core.model.Transaction
+import com.ledger.core.stats.MonthlyStats
 import com.ledger.desktop.data.JdbcLedgerRepository
+import com.ledger.desktop.i18n.Lang
+import com.ledger.desktop.i18n.Str
 import java.awt.BorderLayout
+import java.awt.CardLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
@@ -14,7 +18,9 @@ import java.time.YearMonth
 import javax.swing.BorderFactory
 import javax.swing.Box
 import javax.swing.BoxLayout
+import javax.swing.ImageIcon
 import javax.swing.JButton
+import javax.swing.JDialog
 import javax.swing.JFileChooser
 import javax.swing.JFrame
 import javax.swing.JLabel
@@ -25,6 +31,7 @@ import javax.swing.JPopupMenu
 import javax.swing.JScrollPane
 import javax.swing.JTable
 import javax.swing.JTextField
+import javax.swing.JTextArea
 import javax.swing.ListSelectionModel
 import javax.swing.SwingConstants
 import javax.swing.event.DocumentEvent
@@ -34,10 +41,10 @@ import javax.swing.table.DefaultTableCellRenderer
 /**
  * 桌面端主窗口。
  *
- * 布局与 Android 端一致：月份 → 汇总 → 饼图 → 搜索 → 列表 → 记一笔。
- * 数据全部通过 [JdbcLedgerRepository] 读写，与 Android 共用 core 的统计逻辑。
+ * 布局与 Android 端一致：月份 → 汇总 → 图表（饼图/柱状图可切换）→ 搜索 → 列表 → 记一笔。
+ * 所有文案走 [Str]，支持中文 / English 切换（切换后重建窗口）。
  */
-class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
+class MainFrame(private val repo: JdbcLedgerRepository) : JFrame() {
 
     private var currentMonth: YearMonth = YearMonth.now()
     private var keyword: String = ""
@@ -45,6 +52,9 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
     private val model = TransactionTableModel()
     private val table = JTable(model)
     private val pie = PieChartPanel()
+    private val bar = BarChartPanel()
+    private val cards = JPanel(CardLayout())
+    private val chartToggle = JButton(Str.t("bar"))
     private val monthLabel = JLabel("", SwingConstants.CENTER)
     private val incomeLabel = JLabel("0.00")
     private val expenseLabel = JLabel("0.00")
@@ -52,9 +62,10 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
     private val statusLabel = JLabel("")
 
     init {
+        title = Str.t("app_title")
         defaultCloseOperation = EXIT_ON_CLOSE
-        minimumSize = Dimension(760, 560)
-        setSize(980, 760)
+        minimumSize = Dimension(780, 600)
+        setSize(1000, 800)
         setLocationRelativeTo(null)
         contentPane.layout = BorderLayout()
         contentPane.add(buildHeader(), BorderLayout.NORTH)
@@ -69,19 +80,21 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
         header.border = BorderFactory.createEmptyBorder(12, 16, 0, 16)
         header.background = java.awt.Color(0xF7, 0xF7, 0xF9)
 
-        // 第一行：标题 + 操作按钮
+        // 第一行：标题 + 操作
         val titleRow = JPanel(BorderLayout()).apply { isOpaque = false }
-        val title = JLabel("简账").apply { font = Font("SansSerif", Font.BOLD, 24) }
-        titleRow.add(title, BorderLayout.WEST)
+        titleRow.add(JLabel(Str.t("app_title")).apply { font = Font("SansSerif", Font.BOLD, 24) }, BorderLayout.WEST)
+
         val actions = JPanel(FlowLayout(FlowLayout.RIGHT, 8, 0)).apply { isOpaque = false }
-        actions.add(JButton("分类").apply { addActionListener { CategoryDialog(this@MainFrame, repo) { refresh() }.isVisible = true } })
-        actions.add(JButton("导入 CSV").apply { addActionListener { importCsv() } })
-        actions.add(JButton("导出 CSV").apply { addActionListener { exportCsv() } })
+        actions.add(JButton(Str.t("categories")).apply { addActionListener { CategoryDialog(this@MainFrame, repo) { refresh() }.isVisible = true } })
+        actions.add(JButton(Str.t("import_csv")).apply { addActionListener { importCsv() } })
+        actions.add(JButton(Str.t("export_csv")).apply { addActionListener { exportCsv() } })
+        actions.add(JButton(Str.t("donate")).apply { addActionListener { showDonateDialog() } })
+        actions.add(JButton(Str.t("language")).apply { addActionListener { chooseLanguage() } })
         titleRow.add(actions, BorderLayout.EAST)
         header.add(titleRow)
         header.add(Box.createVerticalStrut(4))
 
-        // 第二行：月份切换 + 搜索
+        // 第二行：月份 + 搜索
         val monthRow = JPanel(BorderLayout()).apply { isOpaque = false }
         val monthBox = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply { isOpaque = false }
         monthBox.add(JButton("<").apply {
@@ -99,7 +112,7 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
         })
         monthRow.add(monthBox, BorderLayout.WEST)
 
-        val search = JTextField(20).apply { toolTipText = "搜索备注或分类" }
+        val search = JTextField(20).apply { toolTipText = Str.t("search_hint") }
         search.document.addDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent?) = apply()
             override fun removeUpdate(e: DocumentEvent?) = apply()
@@ -109,29 +122,43 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
                 refresh()
             }
         })
-        val searchBox = JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
+        monthRow.add(JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
             isOpaque = false
             add(search)
-        }
-        monthRow.add(searchBox, BorderLayout.EAST)
+        }, BorderLayout.EAST)
         header.add(monthRow)
         header.add(Box.createVerticalStrut(8))
 
         // 第三行：汇总
         val summary = JPanel(FlowLayout(FlowLayout.LEFT, 32, 0)).apply {
             isOpaque = false
-            addJLabeled("收入", incomeLabel, java.awt.Color(0x2E, 0x7D, 0x5B))
-            addJLabeled("支出", expenseLabel, java.awt.Color(0xB3, 0x40, 0x3A))
-            addJLabeled("结余", balanceLabel, java.awt.Color(0x1B, 0x1B, 0x1F))
+            addLabeled(Str.t("income"), incomeLabel, java.awt.Color(0x2E, 0x7D, 0x5B))
+            addLabeled(Str.t("expense"), expenseLabel, java.awt.Color(0xB3, 0x40, 0x3A))
+            addLabeled(Str.t("balance"), balanceLabel, java.awt.Color(0x1B, 0x1B, 0x1F))
         }
         header.add(summary)
         header.add(Box.createVerticalStrut(4))
-        header.add(pie)
+
+        // 图表卡片：右上角切换按钮
+        cards.add(pie, "pie")
+        cards.add(bar, "bar")
+        cards.isOpaque = false
+        chartToggle.addActionListener { toggleChart() }
+        val toggleRow = JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
+            isOpaque = false
+            add(chartToggle)
+        }
+        val chartContainer = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            add(toggleRow, BorderLayout.NORTH)
+            add(cards, BorderLayout.CENTER)
+        }
+        header.add(chartContainer)
         header.add(Box.createVerticalStrut(8))
         return header
     }
 
-    private fun JPanel.addJLabeled(name: String, value: JLabel, color: java.awt.Color) {
+    private fun JPanel.addLabeled(name: String, value: JLabel, color: java.awt.Color) {
         val box = JPanel().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             isOpaque = false
@@ -183,8 +210,8 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
         if (row < 0) return
         table.setRowSelectionInterval(row, row)
         JPopupMenu().apply {
-            add(JMenuItem("编辑").apply { addActionListener { editSelected() } })
-            add(JMenuItem("删除").apply { addActionListener { deleteSelected() } })
+            add(JMenuItem(Str.t("edit")).apply { addActionListener { editSelected() } })
+            add(JMenuItem(Str.t("delete")).apply { addActionListener { deleteSelected() } })
         }.show(table, e.x, e.y)
     }
 
@@ -193,13 +220,30 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
         footer.border = BorderFactory.createEmptyBorder(0, 16, 12, 16)
         statusLabel.foreground = java.awt.Color(0x6B, 0x6B, 0x72)
         footer.add(statusLabel, BorderLayout.WEST)
-        footer.add(JButton("记一笔").apply {
+        footer.add(JButton(Str.t("add_record")).apply {
             preferredSize = Dimension(120, 40)
             addActionListener {
                 TransactionDialog(this@MainFrame, repo, null, currentMonth.atDay(1)) { refresh() }.isVisible = true
             }
         }, BorderLayout.EAST)
         return footer
+    }
+
+    /** 供截图/脚本直接切到柱状图 */
+    fun showBarChart() {
+        (cards.layout as CardLayout).show(cards, "bar")
+        chartToggle.text = Str.t("pie")
+    }
+
+    private fun toggleChart() {
+        val layout = cards.layout as CardLayout
+        if (chartToggle.text == Str.t("pie")) {
+            layout.show(cards, "pie")
+            chartToggle.text = Str.t("bar")
+        } else {
+            layout.show(cards, "bar")
+            chartToggle.text = Str.t("pie")
+        }
     }
 
     private fun changeMonth(delta: Long) {
@@ -210,13 +254,17 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
     fun refresh() {
         val list = repo.listTransactions(currentMonth, keyword)
         val summary = repo.monthlySummary(currentMonth)
+        val trend = MonthlyStats.trend(
+            (5 downTo 0).map { repo.monthlySummary(currentMonth.minusMonths(it.toLong())) }
+        )
         model.submit(list)
-        monthLabel.text = "${currentMonth.year}年${currentMonth.monthValue}月"
+        monthLabel.text = currentMonth.format(Lang.monthFormatter())
         incomeLabel.text = Money.formatCents(summary.incomeCents)
         expenseLabel.text = Money.formatCents(summary.expenseCents)
         balanceLabel.text = Money.formatSigned(summary.balanceCents)
-        pie.setSlices(summary.expenseSlices)
-        statusLabel.text = "共 ${list.size} 条记录"
+        pie.setData(summary.expenseSlices, summary.incomeSlices)
+        bar.setData(trend)
+        statusLabel.text = Str.f("status_count", list.size)
     }
 
     private fun selectedTransaction(): Transaction? {
@@ -232,47 +280,86 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame("简账") {
 
     private fun deleteSelected() {
         val item = selectedTransaction() ?: return
-        if (JOptionPane.showConfirmDialog(this, "删除这条记录？", "确认",
+        if (JOptionPane.showConfirmDialog(this, Str.t("delete_confirm"), Str.t("confirm"),
                 JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
             repo.deleteTransaction(item.id)
             refresh()
         }
     }
 
+    private fun chooseLanguage() {
+        val options = arrayOf(Str.t("lang_zh"), Str.t("lang_en"))
+        val current = if (Lang.isEnglish) 1 else 0
+        val choice = JOptionPane.showOptionDialog(
+            this, Str.t("lang_title"), Str.t("language"),
+            JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, options, options[current],
+        )
+        if (choice < 0) return
+        Lang.save(if (choice == 1) "en" else "zh")
+        dispose()
+        MainFrame(repo).isVisible = true
+    }
+
+    private fun showDonateDialog() {
+        val dialog = JDialog(this, Str.t("donate"), true)
+        val image = javaClass.getResource("/donate_qr.png")
+        val imageLabel = if (image != null) JLabel(ImageIcon(image)) else JLabel("QR not found")
+        imageLabel.preferredSize = Dimension(260, 260)
+        val tip = JTextArea(Str.t("donate_tip")).apply {
+            isEditable = false
+            isOpaque = false
+            lineWrap = true
+            wrapStyleWord = true
+            columns = 26
+            rows = 4
+            border = BorderFactory.createEmptyBorder(8, 0, 0, 0)
+        }
+        val content = JPanel(BorderLayout()).apply {
+            border = BorderFactory.createEmptyBorder(12, 12, 8, 12)
+            add(imageLabel, BorderLayout.CENTER)
+            add(tip, BorderLayout.SOUTH)
+        }
+        val close = JButton(Str.t("close")).apply { addActionListener { dialog.dispose() } }
+        val buttons = JPanel(FlowLayout(FlowLayout.RIGHT)).apply { add(close) }
+        dialog.contentPane.add(content, BorderLayout.CENTER)
+        dialog.contentPane.add(buttons, BorderLayout.SOUTH)
+        dialog.pack()
+        dialog.setLocationRelativeTo(this)
+        dialog.isVisible = true
+    }
+
     private fun exportCsv() {
         val chooser = JFileChooser().apply {
-            dialogTitle = "导出 CSV"
+            dialogTitle = Str.t("export_csv")
             selectedFile = File("ledger-${currentMonth}.csv")
         }
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return
         val file = chooser.selectedFile
         runCatching {
-            // 带 BOM，Excel 打开中文不乱码
             file.writeText("\uFEFF" + repo.exportCsv(currentMonth), Charsets.UTF_8)
         }.onSuccess {
-            JOptionPane.showMessageDialog(this, "已导出到\n${file.absolutePath}", "完成", JOptionPane.INFORMATION_MESSAGE)
+            JOptionPane.showMessageDialog(this, Str.f("export_done", file.absolutePath), Str.t("done"), JOptionPane.INFORMATION_MESSAGE)
         }.onFailure {
-            JOptionPane.showMessageDialog(this, it.message ?: "导出失败", "错误", JOptionPane.ERROR_MESSAGE)
+            JOptionPane.showMessageDialog(this, Str.t("export_failed"), Str.t("error"), JOptionPane.ERROR_MESSAGE)
         }
     }
 
     private fun importCsv() {
-        val chooser = JFileChooser().apply { dialogTitle = "导入 CSV" }
+        val chooser = JFileChooser().apply { dialogTitle = Str.t("import_csv") }
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return
         val file = chooser.selectedFile
         val result = runCatching {
             repo.importCsv(file.readText(Charsets.UTF_8).removePrefix("\uFEFF"))
         }.getOrElse {
-            JOptionPane.showMessageDialog(this, it.message ?: "导入失败", "错误", JOptionPane.ERROR_MESSAGE)
+            JOptionPane.showMessageDialog(this, Str.t("import_failed"), Str.t("error"), JOptionPane.ERROR_MESSAGE)
             return
         }
         val detail = if (result.errors.isEmpty()) {
-            "成功 ${result.imported} 条，跳过 ${result.skipped} 条"
+            Str.f("import_result", result.imported, result.skipped)
         } else {
-            "成功 ${result.imported} 条，跳过 ${result.skipped} 条\n\n" +
-                result.errors.take(8).joinToString("\n")
+            Str.f("import_result", result.imported, result.skipped) + "\n\n" + result.errors.take(8).joinToString("\n")
         }
-        JOptionPane.showMessageDialog(this, detail, "导入结果", JOptionPane.INFORMATION_MESSAGE)
+        JOptionPane.showMessageDialog(this, detail, Str.t("import_result_title"), JOptionPane.INFORMATION_MESSAGE)
         refresh()
     }
 }

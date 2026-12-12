@@ -2,6 +2,7 @@ package com.ledger.desktop.ui
 
 import com.ledger.core.model.Money
 import com.ledger.core.stats.CategorySlice
+import com.ledger.desktop.i18n.Str
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Dimension
@@ -9,26 +10,29 @@ import java.awt.Font
 import java.awt.Graphics
 import java.awt.Graphics2D
 import java.awt.RenderingHints
+import java.awt.geom.Rectangle2D
 import javax.swing.JPanel
 
 /**
- * 桌面端饼图：左侧扇形，右侧图例。
+ * 收支双饼图：左支出、右收入，各自归一化。
  *
- * 与 Android 端 [PieChartView] 使用同一份 [CategorySlice] 数据，
- * 颜色规则也一致：分类自带颜色优先，否则按固定调色板。
+ * 与 Android 端 PieChartView 展示同样的数据（[CategorySlice] 列表），
+ * 每侧最多列 3 条图例。
  */
 class PieChartPanel : JPanel() {
 
-    private var slices: List<CategorySlice> = emptyList()
+    private var expense: List<CategorySlice> = emptyList()
+    private var income: List<CategorySlice> = emptyList()
 
     init {
-        preferredSize = Dimension(600, 190)
+        preferredSize = Dimension(620, 190)
         isOpaque = true
         background = Color(0xF7, 0xF7, 0xF9)
     }
 
-    fun setSlices(list: List<CategorySlice>) {
-        slices = list
+    fun setData(expenseSlices: List<CategorySlice>, incomeSlices: List<CategorySlice>) {
+        expense = expenseSlices
+        income = incomeSlices
         repaint()
     }
 
@@ -36,18 +40,35 @@ class PieChartPanel : JPanel() {
         super.paintComponent(g)
         val g2 = g as Graphics2D
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        val half = width / 2.0
+        drawSide(g2, 0.0, half, expense, Str.t("expense"), Str.t("no_expense"))
+        drawSide(g2, half, half, income, Str.t("income"), Str.t("no_expense"))
+    }
 
-        val size = (height - 24).coerceAtMost(150)
-        val left = 16
-        val top = (height - size) / 2
-        val oval = java.awt.geom.Rectangle2D.Double(left.toDouble(), top.toDouble(), size.toDouble(), size.toDouble())
+    private fun drawSide(
+        g2: Graphics2D,
+        startX: Double,
+        areaWidth: Double,
+        slices: List<CategorySlice>,
+        title: String,
+        emptyText: String,
+    ) {
+        val pad = 18.0
+        g2.font = Font("SansSerif", Font.BOLD, 12)
+        g2.color = Color(0x1B, 0x1B, 0x1F)
+        g2.drawString(title, (startX + pad).toInt(), 26)
+
+        val size = minOf(areaWidth * 0.46, height - 34.0).coerceAtLeast(10.0)
+        val left = startX + pad
+        val top = (height - size) / 2 + 10
+        val oval = Rectangle2D.Double(left, top, size, size)
 
         if (slices.isEmpty()) {
             g2.color = Color(0xE8, 0xE8, 0xEC)
             g2.fill(oval)
-            g2.color = Color(0x6B, 0x6B, 0x72)
-            g2.font = Font("SansSerif", Font.PLAIN, 12)
-            g2.drawString("暂无支出数据", left + 22, top + size / 2 + 4)
+            g2.font = Font("SansSerif", Font.PLAIN, 11)
+            g2.color = Color(0x8A, 0x8A, 0x92)
+            g2.drawString(emptyText, (left + 8).toInt(), (top + size / 2).toInt())
             return
         }
 
@@ -56,26 +77,22 @@ class PieChartPanel : JPanel() {
         for ((index, slice) in slices.withIndex()) {
             g2.color = colorOf(slice, index)
             val sweep = slice.ratio * 360.0
-            g2.fillArc(left, top, size, size, start.toInt(), Math.ceil(sweep).toInt())
+            g2.fillArc(left.toInt(), top.toInt(), size.toInt(), size.toInt(), start.toInt(), Math.ceil(sweep).toInt())
             start += sweep
         }
-
-        // 饼图外圈细描边，避免白底上边界不清
         g2.color = Color(0xD8, 0xD8, 0xDD)
-        g2.stroke = BasicStroke(1f)
-        g2.drawOval(left, top, size, size)
+        g2.draw(oval)
 
         // 图例
-        var y = top + 8
-        val legendX = left + size + 28
-        g2.font = Font("SansSerif", Font.PLAIN, 12)
-        for ((index, slice) in slices.take(8).withIndex()) {
+        var y = top + 14
+        val legendX = left + size + 16
+        g2.font = Font("SansSerif", Font.PLAIN, 11)
+        for ((index, slice) in slices.take(3).withIndex()) {
             g2.color = colorOf(slice, index)
-            g2.fillRect(legendX, y - 9, 10, 10)
+            g2.fillRect(legendX.toInt(), (y - 9).toInt(), 9, 9)
             g2.color = Color(0x1B, 0x1B, 0x1F)
             val percent = (slice.ratio * 100).toInt()
-            val text = "${slice.categoryName}   ${Money.formatCents(slice.cents)}   $percent%"
-            g2.drawString(text, legendX + 16, y)
+            g2.drawString("${slice.categoryName}  ${Money.formatCents(slice.cents)}  $percent%", (legendX + 14).toInt(), y.toInt())
             y += 20
         }
     }

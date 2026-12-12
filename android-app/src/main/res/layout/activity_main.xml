@@ -160,12 +160,36 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 饼图 -->
-    <com.ledger.android.ui.PieChartView
-        android:id="@+id/pieChart"
+    <!-- 图表区：饼图 / 柱状图 可切换 -->
+    <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="140dp"
-        android:layout_marginTop="12dp" />
+        android:layout_height="160dp"
+        android:layout_marginTop="12dp">
+
+        <com.ledger.android.ui.PieChartView
+            android:id="@+id/pieChart"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.ledger.android.ui.BarChartView
+            android:id="@+id/barChart"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <Button
+            android:id="@+id/btnChartToggle"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_gravity="top|end"
+            android:minWidth="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="@string/chart_bar"
+            android:textColor="@color/accent"
+            android:textSize="12sp" />
+    </FrameLayout>
 
     <!-- 搜索 -->
     <EditText

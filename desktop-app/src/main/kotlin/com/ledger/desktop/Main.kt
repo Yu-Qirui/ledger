@@ -4,6 +4,7 @@ import com.ledger.core.model.CategoryType
 import com.ledger.core.model.Money
 import com.ledger.core.model.Transaction
 import com.ledger.desktop.data.JdbcLedgerRepository
+import com.ledger.desktop.i18n.Lang
 import com.ledger.desktop.ui.MainFrame
 import java.io.File
 import java.time.LocalDate
@@ -23,6 +24,7 @@ import javax.swing.UIManager
  * 数据库默认放在 `~/.ledger/ledger.db`，与 Android 端表结构一致。
  */
 fun main(args: Array<String>) {
+    Lang.load()
     val demo = args.contains("--demo")
     val seed = args.contains("--seed")
     val snapshotIndex = args.indexOf("--snapshot")
@@ -49,7 +51,7 @@ fun main(args: Array<String>) {
         }
         snapshotFile != null -> {
             try {
-                runSnapshot(repo, File(snapshotFile))
+                runSnapshot(repo, File(snapshotFile), args.contains("--bar"))
             } finally {
                 repo.close()
             }
@@ -121,10 +123,11 @@ private fun runDemo(repo: JdbcLedgerRepository, dbFile: File) {
 }
 
 /** 渲染主界面到 PNG（不需要人工截屏，也便于写文档/CI 校验） */
-private fun runSnapshot(repo: JdbcLedgerRepository, out: File) {
+private fun runSnapshot(repo: JdbcLedgerRepository, out: File, showBar: Boolean = false) {
     SwingUtilities.invokeAndWait {
         runCatching { UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) }
         val frame = MainFrame(repo)
+        if (showBar) frame.showBarChart()
         frame.isVisible = true
         frame.toFront()
         frame.requestFocus()

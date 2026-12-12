@@ -33,7 +33,22 @@ data class MonthlySummary(
  * 纯函数，不碰数据库：Repository 把当月流水查出来后交给这里算，
  * Android 和桌面共用同一套逻辑，保证两端数字一致。
  */
+/** 柱状图的一个点：某个月的收入与支出 */
+data class TrendPoint(
+    val month: YearMonth,
+    val incomeCents: Long,
+    val expenseCents: Long,
+)
+
 object MonthlyStats {
+
+    /**
+     * 近 N 个月的收支趋势，供柱状图使用。
+     *
+     * @param summaries 按月份升序排好的月度汇总
+     */
+    fun trend(summaries: List<MonthlySummary>): List<TrendPoint> =
+        summaries.map { TrendPoint(it.month, it.incomeCents, it.expenseCents) }
 
     fun summarize(month: YearMonth, transactions: List<Transaction>): MonthlySummary {
         var income = 0L

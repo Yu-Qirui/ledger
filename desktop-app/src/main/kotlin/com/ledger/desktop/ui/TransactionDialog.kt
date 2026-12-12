@@ -5,6 +5,7 @@ import com.ledger.core.model.CategoryType
 import com.ledger.core.model.Money
 import com.ledger.core.model.Transaction
 import com.ledger.desktop.data.JdbcLedgerRepository
+import com.ledger.desktop.i18n.Str
 import java.awt.BorderLayout
 import java.awt.Frame
 import java.awt.GridBagConstraints
@@ -29,7 +30,7 @@ class TransactionDialog(
     private val existing: Transaction?,
     private val defaultDate: LocalDate,
     private val onSaved: () -> Unit,
-) : JDialog(owner, if (existing == null) "记一笔" else "编辑记录", true) {
+) : JDialog(owner, if (existing == null) Str.t("add_record") else Str.t("edit"), true) {
 
     private val typeBox = JComboBox(arrayOf(CategoryType.EXPENSE, CategoryType.INCOME))
     private val amountField = JTextField(12)
@@ -52,11 +53,11 @@ class TransactionDialog(
             form.add(component, gbc)
         }
 
-        row("类型", typeBox)
-        row("金额", amountField)
-        row("分类", categoryBox)
-        row("日期", dateField)
-        row("备注", noteField)
+        row(Str.t("type"), typeBox)
+        row(Str.t("col_amount"), amountField)
+        row(Str.t("col_category"), categoryBox)
+        row(Str.t("col_date"), dateField)
+        row(Str.t("col_note"), noteField)
 
         typeBox.addActionListener { reloadCategories() }
         typeBox.selectedItem = existing?.type ?: CategoryType.EXPENSE
@@ -77,11 +78,11 @@ class TransactionDialog(
         }
 
         val buttons = JPanel().apply {
-            add(JButton("保存").apply { addActionListener { save() } })
+            add(JButton(Str.t("save")).apply { addActionListener { save() } })
             if (existing != null) {
-                add(JButton("删除").apply {
+                add(JButton(Str.t("delete")).apply {
                     addActionListener {
-                        if (JOptionPane.showConfirmDialog(this@TransactionDialog, "删除这条记录？", "确认",
+                        if (JOptionPane.showConfirmDialog(this@TransactionDialog, Str.t("delete_confirm"), Str.t("confirm"),
                                 JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                             repo.deleteTransaction(existing.id)
                             onSaved(); dispose()
@@ -89,7 +90,7 @@ class TransactionDialog(
                     }
                 })
             }
-            add(JButton("取消").apply { addActionListener { dispose() } })
+            add(JButton(Str.t("cancel")).apply { addActionListener { dispose() } })
         }
 
         contentPane.add(form, BorderLayout.CENTER)
@@ -117,17 +118,17 @@ class TransactionDialog(
     private fun save() {
         val amount = Money.parseYuanToCents(amountField.text)
         if (amount == null || amount <= 0) {
-            JOptionPane.showMessageDialog(this, "请输入正确的金额", "提示", JOptionPane.WARNING_MESSAGE)
+            JOptionPane.showMessageDialog(this, Str.t("invalid_amount"), Str.t("tip"), JOptionPane.WARNING_MESSAGE)
             return
         }
         val category = categoryBox.selectedItem as? Category
         if (category == null) {
-            JOptionPane.showMessageDialog(this, "请先添加分类", "提示", JOptionPane.WARNING_MESSAGE)
+            JOptionPane.showMessageDialog(this, Str.t("please_add_category"), Str.t("tip"), JOptionPane.WARNING_MESSAGE)
             return
         }
         val date = runCatching { LocalDate.parse(dateField.text.trim()) }.getOrNull()
         if (date == null) {
-            JOptionPane.showMessageDialog(this, "日期格式应为 YYYY-MM-DD", "提示", JOptionPane.WARNING_MESSAGE)
+            JOptionPane.showMessageDialog(this, Str.t("invalid_date"), Str.t("tip"), JOptionPane.WARNING_MESSAGE)
             return
         }
         val record = Transaction(
@@ -143,7 +144,7 @@ class TransactionDialog(
         runCatching {
             if (existing == null) repo.addTransaction(record) else repo.updateTransaction(record)
         }.onFailure {
-            JOptionPane.showMessageDialog(this, it.message ?: "保存失败", "错误", JOptionPane.ERROR_MESSAGE)
+            JOptionPane.showMessageDialog(this, it.message ?: Str.t("save_failed"), Str.t("error"), JOptionPane.ERROR_MESSAGE)
             return
         }
         onSaved()

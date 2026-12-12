@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ledger</string>
+    <string name="month_summary">Monthly summary</string>
+    <string name="income">Income</string>
+    <string name="expense">Expense</string>
+    <string name="balance">Balance</string>
+    <string name="search_hint">Search note or category</string>
+    <string name="add_record">Add record</string>
+    <string name="categories">Categories</string>
+    <string name="empty_tip">No records this month</string>
+    <string name="amount">Amount</string>
+    <string name="note">Note</string>
+    <string name="date">Date</string>
+    <string name="category">Category</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="import_csv">Import CSV</string>
+    <string name="add_category">New category</string>
+    <string name="category_name">Category name</string>
+    <string name="invalid_amount">Enter a valid amount</string>
+    <string name="builtin_tip">Built-in categories cannot be deleted</string>
+    <string name="category_in_use">This category still has records</string>
+    <string name="import_result">Imported %1$d, skipped %2$d</string>
+    <string name="export_done">Exported</string>
+    <string name="chart_pie">Pie</string>
+    <string name="chart_bar">Bar</string>
+    <string name="donate">Donate</string>
+    <string name="donate_tip">This app is completely free and open source, and every feature works without donating. If it helped you and you would like to say thanks, you can scan the code — your support keeps the project maintained and updated.</string>
+    <string name="language">Language</string>
+    <string name="language_system">Follow system</string>
+    <string name="language_zh">中文</string>
+    <string name="language_en">English</string>
+
+    <string name="no_note">No note</string>
+    <string name="pie_empty">No expense yet</string>
+    <string name="month_pattern">MMMM yyyy</string>
+</resources>

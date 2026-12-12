@@ -24,5 +24,17 @@
     <string name="builtin_tip">内置分类不能删除</string>
     <string name="category_in_use">该分类下还有记录，不能删除</string>
     <string name="import_result">导入完成：成功 %1$d 条，跳过 %2$d 条</string>
-    <string name="export_done">已导出到所选文件</string>
+'    <string name="export_done">已导出到所选文件</string>
+    <string name="chart_pie">饼图</string>
+    <string name="chart_bar">柱状图</string>
+    <string name="donate">赞赏</string>
+    <string name="donate_tip">此软件完全免费开源，所有功能无需捐赠即可正常使用。如果你觉得它帮到了你，愿意的话可以扫码表达一下心意，你的支持会成为持续维护与更新的动力～</string>'
+    <string name="language">语言</string>
+    <string name="language_system">跟随系统</string>
+    <string name="language_zh">中文</string>
+    <string name="language_en">English</string>''
+
+    <string name="no_note">无备注</string>
+    <string name="pie_empty">暂无支出</string>
+    <string name="month_pattern">yyyy年M月</string>
 </resources>
