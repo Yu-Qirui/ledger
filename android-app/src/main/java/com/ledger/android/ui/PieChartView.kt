@@ -13,9 +13,10 @@ import com.ledger.core.stats.CategorySlice
 /**
  * 收支双饼图。
  *
- * 左半区画支出构成、右半区画收入构成——两边各自归一化到 100%，
- * 这样一眼就能同时看到「钱花在哪」和「钱从哪来」的占比。
- * 每侧最多显示 3 条图例（色块 + 分类 + 百分比），不引入图表库。
+ * 布局参考了成熟图表库的分区做法（如 HelloCharts 的 PieChartRenderer / MPAndroidChart 的图例区域）：
+ * 标题、饼图、图例各占独立区域，互不重叠。
+ *
+ * 左半区画支出构成、右半区画收入构成——两边各自归一化到 100%。
  */
 class PieChartView @JvmOverloads constructor(
     context: Context,
@@ -52,6 +53,10 @@ class PieChartView @JvmOverloads constructor(
         drawSide(canvas, half, half, incomeSlices, context.getString(R.string.income), true)
     }
 
+    /**
+     * 单个半区的绘制：标题在最上方 20dp，饼图 + 图例在下方区域，
+     * 图例最多 3 行、垂直居中，宽度不够时截断文字，绝不出区。
+     */
     private fun drawSide(
         canvas: Canvas,
         startX: Float,
@@ -60,22 +65,31 @@ class PieChartView @JvmOverloads constructor(
         title: String,
         isIncome: Boolean,
     ) {
-        val pad = 8f
-        canvas.drawText(title, startX + pad, 18f, titlePaint)
+        val pad = 10f
+        val titleBaseline = 16f        // 标题只在 0..20 的范围
+        val chartTop = 24f             // 饼图区域从这里开始
+        val chartBottom = height - 8f
+        val chartHeight = chartBottom - chartTop
+
+        canvas.drawText(title, startX + pad, titleBaseline, titlePaint)
+        if (chartHeight <= 0f) return
+
+        // 图例预留宽度：占半区的 45%（至少 150px），保证分类名 + 百分比不被截断
+        val legendReserved = (areaWidth * 0.45f).coerceAtLeast(150f)
+        val availWidth = areaWidth - pad * 2
+        val diameter = minOf(chartHeight, availWidth - legendReserved).coerceAtLeast(24f)
+        val left = startX + pad
+        val top = chartTop + (chartHeight - diameter) / 2f
+        val oval = RectF(left, top, left + diameter, top + diameter)
 
         if (slices.isEmpty()) {
-            val size = minOf(areaWidth * 0.42f, height - 30f)
-            if (size <= 0f) return
-            val oval = RectF(startX + pad, height / 2f - size / 2f, startX + pad + size, height / 2f + size / 2f)
             canvas.drawOval(oval, emptyPaint)
+            val label = context.getString(R.string.pie_empty)
+            textPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText(label, left + diameter / 2f, top + diameter / 2f + 4f, textPaint)
+            textPaint.textAlign = Paint.Align.LEFT
             return
         }
-
-        val size = minOf(areaWidth * 0.44f, height - 24f)
-        if (size <= 0f) return
-        val left = startX + pad
-        val top = (height - size) / 2f + 6f
-        val oval = RectF(left, top, left + size, top + size)
 
         var startAngle = -90f
         for ((index, slice) in slices.withIndex()) {
@@ -85,24 +99,33 @@ class PieChartView @JvmOverloads constructor(
             startAngle += sweep
         }
 
-        // 图例：最多 3 条
-        var y = top + 14f
-        val legendX = left + size + 10f
-        for ((index, slice) in slices.take(3).withIndex()) {
+        // 图例：饼图右侧，整体垂直居中，超宽截断
+        val legendX = left + diameter + 10f
+        val maxLegendWidth = (startX + areaWidth - pad - legendX - 4f).coerceAtLeast(20f)
+        val rows = slices.take(2)
+        var y = top + (diameter - rows.size * 20f) / 2f + 12f
+        for ((index, slice) in rows.withIndex()) {
             paint.color = colorOf(slice, index, isIncome)
             canvas.drawRect(legendX, y - 8f, legendX + 8f, y, paint)
-            canvas.drawText(
-                "${slice.categoryName} ${(slice.ratio * 100).toInt()}%",
-                legendX + 12f,
-                y,
-                textPaint,
-            )
-            y += 18f
+            val text = "${slice.categoryName} ${(slice.ratio * 100).toInt()}%"
+            canvas.drawText(ellipsize(text, textPaint, maxLegendWidth), legendX + 12f, y, textPaint)
+            y += 20f
         }
     }
 
+    /** 按可用宽度截断文字，避免图例画出半区 */
+    private fun ellipsize(text: String, paint: Paint, maxWidth: Float): String {
+        if (paint.measureText(text) <= maxWidth) return text
+        val suffix = "…"
+        var end = text.length
+        while (end > 0 && paint.measureText(text.substring(0, end) + suffix) > maxWidth) {
+            end--
+        }
+        return if (end <= 0) suffix else text.substring(0, end) + suffix
+    }
+
     private fun colorOf(slice: CategorySlice, index: Int, isIncome: Boolean): Int {
-        // 分类自带颜色优先；否则收入用绿色系、支出用暖色系
+        // 分类自带颜色优先；支出红色系、收入绿色系
         if (slice.color != 0) return slice.color
         val palette = if (isIncome) INCOME_PALETTE else EXPENSE_PALETTE
         return palette[index % palette.size]
@@ -128,9 +151,5 @@ class PieChartView @JvmOverloads constructor(
             Color.parseColor("#A5D6A7"),
             Color.parseColor("#26A69A"),
         )
-
-
-
-
     }
 }

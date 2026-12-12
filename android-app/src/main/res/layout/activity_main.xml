@@ -160,11 +160,31 @@
         </LinearLayout>
     </LinearLayout>
 
+    <!-- 图表切换按钮：独立一行，不覆盖图表内容 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:layout_marginTop="4dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnChartToggle"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:minWidth="0dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:text="@string/chart_bar"
+            android:textColor="@color/accent"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <!-- 图表区：饼图 / 柱状图 可切换 -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="200dp"
-        android:layout_marginTop="12dp">
+        android:layout_height="200dp">
 
         <com.ledger.android.ui.PieChartView
             android:id="@+id/pieChart"
@@ -176,19 +196,6 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btnChartToggle"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="32dp"
-            android:layout_gravity="top|end"
-            android:minWidth="0dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:text="@string/chart_bar"
-            android:textColor="@color/accent"
-            android:textSize="12sp" />
     </FrameLayout>
 
     <!-- 搜索 -->

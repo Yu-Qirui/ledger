@@ -47,13 +47,13 @@ class BarChartView @JvmOverloads constructor(
         super.onDraw(canvas)
         val left = 12f
         val right = width - 12f
-        val top = 26f
-        val bottom = height - 24f
+        val top = 30f
+        val bottom = height - 36f
         if (right <= left || bottom <= top) return
 
         // 图例：按文字实际宽度排版，避免小屏上文字重叠
         var legendX = left
-        val legendBaseline = 16f
+        val legendBaseline = 15f
         barPaint.color = INCOME_COLOR
         canvas.drawRect(legendX, 7f, legendX + 8f, 15f, barPaint)
         legendX += 12f

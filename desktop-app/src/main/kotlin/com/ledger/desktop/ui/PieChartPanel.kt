@@ -59,9 +59,10 @@ class PieChartPanel : JPanel() {
         g2.color = Color(0x1B, 0x1B, 0x1F)
         g2.drawString(title, (startX + pad).toInt(), 26)
 
-        val size = minOf(areaWidth * 0.46, height - 34.0).coerceAtLeast(10.0)
+        val chartTop = 30.0
+        val size = minOf(areaWidth * 0.46, height - chartTop - 8.0).coerceAtLeast(10.0)
         val left = startX + pad
-        val top = (height - size) / 2 + 10
+        val top = chartTop + (height - chartTop - size) / 2
         val oval = Rectangle2D.Double(left, top, size, size)
 
         if (slices.isEmpty()) {
