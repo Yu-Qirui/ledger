@@ -1,4 +1,6 @@
-# 简账 Ledger(可能饼状图和柱状图不适配屏幕导致有一点点的重合情况)
+# 简账 Ledger
+
+<img src="docs/cover.png" alt="简账 Ledger 封面" width="100%">
 
 一个**完全离线**的个人记账应用，同时提供 Android 原生端和桌面端。
 
