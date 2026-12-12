@@ -23,7 +23,7 @@ class BarChartPanel : JPanel() {
     private var points: List<TrendPoint> = emptyList()
 
     init {
-        preferredSize = Dimension(600, 190)
+        preferredSize = Dimension(600, 210)
         isOpaque = true
         background = Color(0xF7, 0xF7, 0xF9)
     }

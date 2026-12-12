@@ -163,7 +163,7 @@
     <!-- 图表区：饼图 / 柱状图 可切换 -->
     <FrameLayout
         android:layout_width="match_parent"
-        android:layout_height="160dp"
+        android:layout_height="200dp"
         android:layout_marginTop="12dp">
 
         <com.ledger.android.ui.PieChartView

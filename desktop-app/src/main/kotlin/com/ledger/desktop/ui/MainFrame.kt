@@ -68,8 +68,12 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame() {
         setSize(1000, 800)
         setLocationRelativeTo(null)
         contentPane.layout = BorderLayout()
+        val center = JPanel(BorderLayout()).apply {
+            add(buildCharts(), BorderLayout.NORTH)
+            add(buildTable(), BorderLayout.CENTER)
+        }
         contentPane.add(buildHeader(), BorderLayout.NORTH)
-        contentPane.add(buildTable(), BorderLayout.CENTER)
+        contentPane.add(center, BorderLayout.CENTER)
         contentPane.add(buildFooter(), BorderLayout.SOUTH)
         refresh()
     }
@@ -139,23 +143,29 @@ class MainFrame(private val repo: JdbcLedgerRepository) : JFrame() {
         header.add(summary)
         header.add(Box.createVerticalStrut(4))
 
-        // 图表卡片：右上角切换按钮
+        return header
+    }
+
+    /**
+     * 图表区：固定高度，独立于表格，避免表格/滚动条盖住图表。
+     */
+    private fun buildCharts(): JPanel {
+        cards.isOpaque = false
         cards.add(pie, "pie")
         cards.add(bar, "bar")
-        cards.isOpaque = false
         chartToggle.addActionListener { toggleChart() }
         val toggleRow = JPanel(FlowLayout(FlowLayout.RIGHT, 0, 0)).apply {
             isOpaque = false
             add(chartToggle)
         }
-        val chartContainer = JPanel(BorderLayout()).apply {
+        return JPanel(BorderLayout()).apply {
             isOpaque = false
+            preferredSize = java.awt.Dimension(0, 240)
+            minimumSize = java.awt.Dimension(0, 240)
+            border = BorderFactory.createEmptyBorder(0, 16, 4, 16)
             add(toggleRow, BorderLayout.NORTH)
             add(cards, BorderLayout.CENTER)
         }
-        header.add(chartContainer)
-        header.add(Box.createVerticalStrut(8))
-        return header
     }
 
     private fun JPanel.addLabeled(name: String, value: JLabel, color: java.awt.Color) {

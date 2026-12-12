@@ -48,8 +48,8 @@ class PieChartView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val half = width / 2f
-        drawSide(canvas, 0f, half, expenseSlices, context.getString(R.string.expense))
-        drawSide(canvas, half, half, incomeSlices, context.getString(R.string.income))
+        drawSide(canvas, 0f, half, expenseSlices, context.getString(R.string.expense), false)
+        drawSide(canvas, half, half, incomeSlices, context.getString(R.string.income), true)
     }
 
     private fun drawSide(
@@ -58,6 +58,7 @@ class PieChartView @JvmOverloads constructor(
         areaWidth: Float,
         slices: List<CategorySlice>,
         title: String,
+        isIncome: Boolean,
     ) {
         val pad = 8f
         canvas.drawText(title, startX + pad, 18f, titlePaint)
@@ -78,7 +79,7 @@ class PieChartView @JvmOverloads constructor(
 
         var startAngle = -90f
         for ((index, slice) in slices.withIndex()) {
-            paint.color = colorOf(slice, index)
+            paint.color = colorOf(slice, index, isIncome)
             val sweep = (slice.ratio * 360f).toFloat()
             canvas.drawArc(oval, startAngle, sweep, true, paint)
             startAngle += sweep
@@ -88,7 +89,7 @@ class PieChartView @JvmOverloads constructor(
         var y = top + 14f
         val legendX = left + size + 10f
         for ((index, slice) in slices.take(3).withIndex()) {
-            paint.color = colorOf(slice, index)
+            paint.color = colorOf(slice, index, isIncome)
             canvas.drawRect(legendX, y - 8f, legendX + 8f, y, paint)
             canvas.drawText(
                 "${slice.categoryName} ${(slice.ratio * 100).toInt()}%",
@@ -100,19 +101,36 @@ class PieChartView @JvmOverloads constructor(
         }
     }
 
-    private fun colorOf(slice: CategorySlice, index: Int): Int =
-        if (slice.color != 0) slice.color else PALETTE[index % PALETTE.size]
+    private fun colorOf(slice: CategorySlice, index: Int, isIncome: Boolean): Int {
+        // 分类自带颜色优先；否则收入用绿色系、支出用暖色系
+        if (slice.color != 0) return slice.color
+        val palette = if (isIncome) INCOME_PALETTE else EXPENSE_PALETTE
+        return palette[index % palette.size]
+    }
 
     companion object {
-        private val PALETTE = intArrayOf(
+        /** 支出：红色系 */
+        private val EXPENSE_PALETTE = intArrayOf(
+            Color.parseColor("#E53935"),
+            Color.parseColor("#EF5350"),
             Color.parseColor("#E57373"),
-            Color.parseColor("#64B5F6"),
-            Color.parseColor("#BA68C8"),
-            Color.parseColor("#4DB6AC"),
-            Color.parseColor("#FFB74D"),
-            Color.parseColor("#AED581"),
-            Color.parseColor("#7986CB"),
-            Color.parseColor("#90A4AE"),
+            Color.parseColor("#FF7043"),
+            Color.parseColor("#D32F2F"),
+            Color.parseColor("#FF8A65"),
         )
+
+        /** 收入：绿色系 */
+        private val INCOME_PALETTE = intArrayOf(
+            Color.parseColor("#2E7D5B"),
+            Color.parseColor("#66BB6A"),
+            Color.parseColor("#81C784"),
+            Color.parseColor("#4DB6AC"),
+            Color.parseColor("#A5D6A7"),
+            Color.parseColor("#26A69A"),
+        )
+
+
+
+
     }
 }
